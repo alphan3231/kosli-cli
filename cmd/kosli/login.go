@@ -125,10 +125,8 @@ func (o *loginOptions) run(ctx context.Context, in io.Reader) error {
 	if hosts := strings.Split(global.Host, ","); len(hosts) > 1 {
 		return fmt.Errorf("'kosli auth login' logs in to one host at a time, and --host names %d. Run it once for each host, with --host", len(hosts))
 	}
-	// Checked here, as the server tells a login by redirect of a length it
-	// refuses only in the browser.
-	if o.duration < loginShortestDuration || o.duration > loginLongestDuration || o.duration%time.Second != 0 {
-		return fmt.Errorf("--duration must be from 1h to 12h, in whole seconds: %s is not", o.duration)
+	if err := validateLoginDuration(o.duration); err != nil {
+		return err
 	}
 	host := login.HostKey(global.Host)
 	if global.DryRun {
@@ -144,6 +142,10 @@ func (o *loginOptions) run(ctx context.Context, in io.Reader) error {
 	if err != nil {
 		return err
 	}
+	return storeConfirmedLogin(host, confirmed)
+}
+
+func storeConfirmedLogin(host string, confirmed *login.Login) error {
 	if err := login.Replace(host, confirmed); err != nil {
 		return fmt.Errorf("you confirmed the login, but it could not be kept: %w", err)
 	}
@@ -155,6 +157,17 @@ func (o *loginOptions) run(ctx context.Context, in io.Reader) error {
 		logger.Info("Logged in as %s.", confirmed.LoginName)
 	}
 	return nil
+}
+
+// Validate before opening the browser, where the server would refuse an
+// unsupported duration.
+func validateLoginDuration(duration time.Duration) error {
+	switch {
+	case duration < loginShortestDuration, duration > loginLongestDuration, duration%time.Second != 0:
+		return fmt.Errorf("--duration must be from 1h to 12h, in whole seconds: %s is not", duration)
+	default:
+		return nil
+	}
 }
 
 // confirm has the person confirm the login in the browser on this computer,

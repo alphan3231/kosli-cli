@@ -99,13 +99,15 @@ func customCheckRetry(ctx context.Context, resp *http.Response, err error) (bool
 	if shouldRetry {
 		return true, nil
 	}
-	// The server gives 409 if we have a lock conflict, so retry — unless the
-	// request opted out (some endpoints use 409 for a permanent client error).
-	if resp != nil && resp.StatusCode == 409 {
-		if disable, ok := ctx.Value(disableConflictRetryKey).(bool); ok && disable {
-			return false, nil
-		}
-		return true, nil
+	return shouldRetryConflict(ctx, resp), nil
+}
+
+// The server gives 409 for a lock conflict. Some endpoints use it for a
+// permanent client error and opt out of retrying it.
+func shouldRetryConflict(ctx context.Context, resp *http.Response) bool {
+	if resp == nil || resp.StatusCode != http.StatusConflict {
+		return false
 	}
-	return false, nil
+	disabled, _ := ctx.Value(disableConflictRetryKey).(bool)
+	return !disabled
 }
