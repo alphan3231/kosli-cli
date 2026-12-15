@@ -40,6 +40,7 @@ func NewKosliClient(httpProxyURL string, maxAPIRetries int, debug bool, logger *
 
 	transport := retryClient.HTTPClient.Transport.(*http.Transport)
 	transport.DialContext = loopbackGuardDialer().DialContext
+	retryClient.HTTPClient.CheckRedirect = checkMarkedRedirect
 	if httpProxyURL != "" {
 		proxyURL, err := url.Parse(httpProxyURL)
 		if err != nil {
