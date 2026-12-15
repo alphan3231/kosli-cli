@@ -193,6 +193,7 @@ Paths the list already matches stay excluded whatever is later added there, so k
 	apiKeyGracePeriodHoursFlag      = "[optional] How many hours the old API key remains valid after rotation, to allow time to update dependent systems. Defaults to the standard grace period when not set."
 	apiKeyAssumeYesFlag             = "[optional] Skip the confirmation prompt and delete the API key without asking. (alias: --yes)"
 	loginDeviceCodeFlag             = "[optional] Log in with a one-time code that you type into a page on the Kosli host, in a browser on any device, instead of in the browser on this computer."
+	loginDurationFlag               = "[defaulted] How long the login lasts before you have to log in again, from 1h to 12h: for example 2h, 90m or 1h30m."
 	loginNoBrowserFlag              = "[optional] Open no browser, and do not offer to. Log in with a one-time code, and only print it and the address to open."
 	environmentNameFlag             = "The environment name."
 	pageNumberFlag                  = "[defaulted] The page number of a response."
@@ -646,9 +647,7 @@ func newRootCmd(out, errOut io.Writer, args []string) (*cobra.Command, error) {
 		newTagCmd(out),
 		newDismissCmd(out),
 		newConfigCmd(out),
-		newLoginCmd(out),
-		newLogoutCmd(),
-		newWhoamiCmd(),
+		newAuthCmd(out),
 		newAttachPolicyCmd(out),
 		newDetachPolicyCmd(out),
 		newEvaluateCmd(out),
@@ -937,11 +936,15 @@ func bindFlags(cmd *cobra.Command, v *viper.Viper) error {
 // decryptConfigToken falls back to the supplied value for legacy plaintext
 // config files.
 func decryptConfigToken(value any) any {
-	key, err := security.GetSecretFromCredentialsStore(credentialsStoreKeySecretName)
+	var key []byte
+	stored, err := security.GetSecretFromCredentialsStore(credentialsStoreKeySecretName)
+	if err == nil {
+		key, err = security.DecodeAESKey(stored)
+	}
 	if err != nil {
 		logger.Warn("failed to decrypt api token from [%s]. Failed to get api token encryption key from credentials store: %s", global.ConfigFile, err)
 	} else {
-		decrypted, err := security.AESDecrypt([]byte(value.(string)), []byte(key))
+		decrypted, err := security.AESDecrypt([]byte(value.(string)), key)
 		if err == nil {
 			logger.Debug("using api token from [%s].", global.ConfigFile)
 			return string(decrypted)

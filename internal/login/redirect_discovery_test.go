@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"testing"
+	"time"
 
 	"github.com/kosli-dev/cli/internal/login/logintest"
 	"github.com/stretchr/testify/require"
@@ -26,6 +27,24 @@ func TestListenSendsTheBrowserToTheAuthorizePageInTheServersMetadata(t *testing.
 	require.GreaterOrEqual(t, len(query.Get("state")), 22)
 	require.Regexp(t, `^http://127\.0\.0\.1:[1-9][0-9]*/callback$`, query.Get("redirect_uri"))
 	require.Empty(t, query.Get("scope"))
+}
+
+func TestListenAsksForALoginOfTheLengthTheFlowWasGiven(t *testing.T) {
+	flow := NewFlow(logintest.Host, logintest.Redirecting().Client()).Lasting(90 * time.Minute)
+
+	redirect, err := flow.Listen(context.Background())
+
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = redirect.Close() })
+	query := authorizeQuery(t, redirect)
+	require.Equal(t, []string{"5400"}, query["duration_seconds"])
+	require.Len(t, query.Get("code_challenge"), 43)
+}
+
+func TestListenLeavesTheLengthToTheServerWhenTheFlowWasGivenNone(t *testing.T) {
+	_, redirect := listen(t, logintest.Redirecting())
+
+	require.NotContains(t, authorizeQuery(t, redirect), "duration_seconds")
 }
 
 func TestListenMakesANewStateAndChallengeEachTime(t *testing.T) {
@@ -183,7 +202,7 @@ func TestListenNeverSendsTheBrowserToAnotherHost(t *testing.T) {
 			var notOffered *NotOfferedError
 			require.ErrorAs(t, err, &notOffered)
 			require.EqualError(t, err,
-				"https://kosli.example does not offer 'kosli login' itself: its metadata sends a login to "+tc.elsewhere+", which is another address")
+				"https://kosli.example does not offer 'kosli auth login' itself: its metadata sends a login to "+tc.elsewhere+", which is another address")
 			var fallBack *RedirectNotOfferedError
 			require.False(t, errors.As(err, &fallBack), "a caller would log in with a one-time code")
 			require.Nil(t, redirect)

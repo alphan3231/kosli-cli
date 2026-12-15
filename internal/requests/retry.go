@@ -88,8 +88,8 @@ func conflictRetryAfter(resp *http.Response) (time.Duration, bool) {
 }
 
 func customCheckRetry(ctx context.Context, resp *http.Response, err error) (bool, error) {
-	// Stop on a blocked dial before the default policy can retry it.
-	if isNonLoopbackDialError(err) {
+	// A blocked dial or redirect is terminal.
+	if isNonLoopbackDialError(err) || isCrossOriginRedirectError(err) {
 		return false, err
 	}
 	shouldRetry, retryErr := retryablehttp.DefaultRetryPolicy(ctx, resp, err)

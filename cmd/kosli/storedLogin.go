@@ -58,7 +58,7 @@ func useStoredLogin(global *GlobalOpts) error {
 		return token, nil
 	})
 	// A token rejected before it expired may be put right by a refresh, which
-	// spares the person a 'kosli login'.
+	// spares the person a 'kosli auth login'.
 	kosliClient.RenewSourcedToken(func(ctx context.Context, rejected string) (string, error) {
 		token, err := source.Renew(ctx, rejected)
 		if err != nil {
@@ -72,15 +72,16 @@ func useStoredLogin(global *GlobalOpts) error {
 
 // storedLoginTokenError is the error shown when the login stored for host
 // gave no access token. A login gone part-way through a command, removed by
-// 'kosli logout' or by another command whose refresh was refused, has ended
+// 'kosli auth logout' or by another command whose refresh was refused, has ended
 // as far as this command is concerned.
 func storedLoginTokenError(host string, err error) error {
 	var unreachable *login.UnreachableError
 	var refused *login.RefusedError
+	var sentElsewhere *login.SentElsewhereError
 	switch {
 	case errors.Is(err, login.ErrLoginEnded), errors.Is(err, login.ErrNotLoggedIn):
 		return loginExpiredError(host)
-	case errors.As(err, &unreachable), errors.As(err, &refused):
+	case errors.As(err, &unreachable), errors.As(err, &refused), errors.As(err, &sentElsewhere):
 		// Only invalid_grant ends a login: after any other failure the next
 		// command can refresh it, so logging in again is not the remedy.
 		return fmt.Errorf("your Kosli login could not be refreshed, and is kept: %w", err)
@@ -112,9 +113,9 @@ func loginExpiredError(host string) error {
 }
 
 // loginCommand is the command that logs in to host. Any other host is named,
-// because a bare 'kosli login' logs in to the default one.
+// because a bare 'kosli auth login' logs in to the default one.
 func loginCommand(host string) string {
-	command := "kosli login"
+	command := "kosli auth login"
 	if login.HostKey(host) != login.HostKey(defaultHost) {
 		command += " --host " + login.HostKey(host)
 	}
