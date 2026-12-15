@@ -314,6 +314,20 @@ This table covers every upstream commit synced after the measured baseline `9d81
 | [#1503](https://github.com/kosli-dev/cli/pull/1503) Update `golang.org/x/net` | [#82](https://github.com/dhansak79/kosli-cli/pull/82) | CodeRabbit reported zero findings for the batch. | CodeScene reported zero eligible files for the batch. |
 | [#1504](https://github.com/kosli-dev/cli/pull/1504) Add the Windows ZIP extraction fallback | [#82](https://github.com/dhansak79/kosli-cli/pull/82) | Upstream CI exposed the missing `unzip`. CodeRabbit reported zero new findings for the batch. | CodeScene reported zero eligible files for the batch. |
 
+| [#1511](https://github.com/kosli-dev/cli/pull/1511) Update the Go Docker base image | [15 Dec sync](#upstream-sync-on-15-december-2026) | Merge-revision CI had cancelled jobs. | No Go source changes. |
+| [#1510](https://github.com/kosli-dev/cli/pull/1510) Add login duration with an eight-hour default | [15 Dec sync](#upstream-sync-on-15-december-2026) | Offline CLI and login tests exercise the default, explicit durations, and rejected values. | The original change added a Complex Method and Complex Conditional in `login.go`. Both cleared on the fork. |
+| [#1512](https://github.com/kosli-dev/cli/pull/1512) Move login, logout, and whoami under `auth` | [15 Dec sync](#upstream-sync-on-15-december-2026) | Offline CLI tests check all three commands under `auth` and their removal from the root. | Upstream `newRootCmd` shrank from 85 to 83 lines. |
+| [#1513](https://github.com/kosli-dev/cli/pull/1513) Test that a refresh server error keeps the stored login | [15 Dec sync](#upstream-sync-on-15-december-2026) | Added upstream regression coverage for keeping the login on a server error. | No file-level degradation in the batch. |
+| [#1514](https://github.com/kosli-dev/cli/pull/1514) Keep login redirects on the same origin | [15 Dec sync](#upstream-sync-on-15-december-2026) | Offline login and request tests cover the upstream redirect policy. | Retry handling crossed the Complex Method threshold upstream and in the first fork merge. The fork split conflict retry handling and cleared the finding. |
+| [#1515](https://github.com/kosli-dev/cli/pull/1515) Update two GitHub Actions dependencies | [15 Dec sync](#upstream-sync-on-15-december-2026) | See the batch review below. | No Go source changes. |
+| [#1516](https://github.com/kosli-dev/cli/pull/1516) Update the Go dependency group | [15 Dec sync](#upstream-sync-on-15-december-2026) | See the batch review below. | No Go source changes. |
+| [#1517](https://github.com/kosli-dev/cli/pull/1517) Store the API token encryption key as text | [15 Dec sync](#upstream-sync-on-15-december-2026) | The fork ran the upstream tests for new keys and legacy key compatibility. Merge-revision CI had cancelled jobs. | Complexity in `configOptions.run` fell from 23 to 19. Upstream `bindFlags` rose from 15 to 16. The fork integrated decoding in its existing decryption helper. |
+| [#1518](https://github.com/kosli-dev/cli/pull/1518) Clarify platform bug bounty eligibility | [15 Dec sync](#upstream-sync-on-15-december-2026) | Documentation change. | No Go source changes. |
+| [#1521](https://github.com/kosli-dev/cli/pull/1521) Use a fake service for request tests | [15 Dec sync](#upstream-sync-on-15-december-2026) | Upstream removed the real-server dependency. The fork already covered those cases with offline HTTP fixtures. | The fork kept its focused request test files. |
+| [#1522](https://github.com/kosli-dev/cli/pull/1522) Update `github.com/klauspost/compress` | [15 Dec sync](#upstream-sync-on-15-december-2026) | Merge-revision CI had cancelled jobs. | No Go source changes. |
+| [#1523](https://github.com/kosli-dev/cli/pull/1523) Update the Claude Code Action | [15 Dec sync](#upstream-sync-on-15-december-2026) | See the batch review below. | No Go source changes. |
+| [#1524](https://github.com/kosli-dev/cli/pull/1524) Remove external provenance links from two guides | [15 Dec sync](#upstream-sync-on-15-december-2026) | Documentation change. | No Go source changes. |
+
 #### Browser-login sync on 11 December 2026
 
 Kosli PR #1501 made browser login the default and kept device-code login as an option. Claude's review identified two issues before merge. The author fixed how the callback handles a mismatched OAuth state and added a same-origin check for the authorisation page. The Claude follow-up, maintainer approval, lint, integration tests, both Snyk scans, Docker builds, attestation, and Inspector scans completed before merge. [Upstream PR #1501](https://github.com/kosli-dev/cli/pull/1501) · [Claude follow-up](https://github.com/kosli-dev/cli/pull/1501#issuecomment-7617046217) · [Upstream CI run](https://github.com/kosli-dev/cli/actions/runs/48763651086)
@@ -351,6 +365,14 @@ The fork merged three upstream commits in one batch. The fork base was `0b6c5930
 The fork verified the Go modules and ran the login, request, Kubernetes, and Sonar tests with the race detector. On macOS, I ran the installer against local ZIP fixtures with a simulated Git Bash environment. The checks covered selection of `unzip`, fallback to `tar.exe`, missing extractors, and a corrupt archive. The upstream Windows job provides native runner coverage. CodeScene reported zero eligible files in the incoming diff, which changed `go.mod`, `go.sum`, and `install-cli.sh`.
 
 CodeRabbit CLI reviewed the combined incoming diff and reported zero findings. The upstream PR heads and bases above preserve the three individual changes for the replay.
+
+#### Upstream sync on 15 December 2026
+
+The sync brought 13 commits from upstream `cd0036cb` through `ac979e30` into fork baseline `79e52e99`. Git reported seven conflicts across CLI configuration, login tests and metadata, and HTTP requests. The merge kept the fork's split request client and offline request tests. It added the upstream redirect policy, login duration and auth commands, and key format compatibility. [Upstream range](https://github.com/kosli-dev/cli/compare/cd0036cb...ac979e30)
+
+CodeScene checked 35 eligible files on both the upstream diff and the initial fork merge. Both failed the gate on `login.go` and retry handling. CodeScene also reported higher method complexity in upstream `bindFlags`, the login test harness, and metadata discovery, with those files rated stable overall. On the fork, extracting duration validation, login persistence, and conflict retry handling cleared the two degrading file verdicts. The rerun passed across all 35 eligible files.
+
+The affected CLI tests and the login, request, and security packages passed with the race detector without a live Kosli server. All Go test packages compiled and Go vet passed. Three upstream merge-revision check rollups showed failures with cancelled jobs. This records their check status at the time of the sync. [#1511 checks](https://github.com/kosli-dev/cli/actions/runs/49286189031) · [#1517 checks](https://github.com/kosli-dev/cli/actions/runs/49365441453) · [#1522 checks](https://github.com/kosli-dev/cli/actions/runs/49532001217)
 
 #### Rewind and replay after the observation period
 
