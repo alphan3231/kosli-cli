@@ -4,14 +4,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
-	"path/filepath"
 	"strings"
 
-	"github.com/kosli-dev/cli/internal/security"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
-	keyring "github.com/zalando/go-keyring"
 )
 
 type configOptions struct {
@@ -114,37 +110,25 @@ func (o *configOptions) run() error {
 	if path == "" {
 		return errors.New("setting default config failed. Could not determine your home directory. Set HOME, or pass --config-file to the commands you run")
 	}
-	home := filepath.Dir(path)
-	configFileName := filepath.Base(path)
-	permissions := os.FileMode(0600)
-
-	if _, err := os.Stat(path); os.IsNotExist(err) {
-		file, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY, permissions)
-		if err != nil {
-			return fmt.Errorf("setting default config failed. Error creating file: %s", err)
-		}
-		if err := file.Close(); err != nil {
-			logger.Warn("failed to close config file %s: %v", path, err)
-		}
-		logger.Debug("default config file created successfully with permissions: %s", permissions)
-	} else if err != nil {
-		return fmt.Errorf("setting default config failed. Error checking file status: %s", err)
+	if err := readPrivateConfig(path); err != nil {
+		return err
+	}
+	if err := applyGlobalConfig(); err != nil {
+		return err
+	}
+	if err := o.applyOverrides(); err != nil {
+		return err
 	}
 
-	// A file made by hand or by another tool keeps the mode it was made with,
-	// and viper writes into it without changing that mode.
-	if err := os.Chmod(path, permissions); err != nil {
-		return fmt.Errorf("setting default config failed. Error setting file permissions: %s", err)
+	if err := viper.WriteConfig(); err != nil {
+		return fmt.Errorf("setting default config failed. Error writing config file: %s", err)
 	}
 
-	viper.SetConfigName(configFileName)
-	viper.AddConfigPath(home)
-	viper.SetConfigType("yaml")
+	logger.Info("default config file [%s] updated successfully.", path)
+	return nil
+}
 
-	if err := viper.ReadInConfig(); err != nil {
-		return fmt.Errorf("setting default config failed. Error reading config file: %s", err)
-	}
-
+func applyGlobalConfig() error {
 	if global.Org != "" {
 		viper.Set("org", global.Org)
 	}
@@ -169,6 +153,10 @@ func (o *configOptions) run() error {
 		viper.Set("api-token", encrypted)
 	}
 
+	return nil
+}
+
+func (o *configOptions) applyOverrides() error {
 	for key, value := range o.setKeys {
 		if strings.EqualFold(key, "api-token") {
 			encrypted, err := encryptedAPIToken(value)
@@ -184,48 +172,5 @@ func (o *configOptions) run() error {
 		viper.Set(key, nil)
 	}
 
-	if err := viper.WriteConfig(); err != nil {
-		return fmt.Errorf("setting default config failed. Error writing config file: %s", err)
-	}
-
-	logger.Info("default config file [%s] updated successfully.", path)
 	return nil
-}
-
-// encryptedAPIToken returns the token as the config file stores it.
-func encryptedAPIToken(token string) (string, error) {
-	key, err := apiTokenEncryptionKey()
-	if err != nil {
-		return "", err
-	}
-	encrypted, err := security.AESEncrypt(token, key)
-	if err != nil {
-		return "", err
-	}
-	return string(encrypted), nil
-}
-
-// apiTokenEncryptionKey returns the key that encrypts the API token in the
-// config file, making and storing one when the credentials store has none.
-func apiTokenEncryptionKey() ([]byte, error) {
-	stored, err := security.GetSecretFromCredentialsStore(credentialsStoreKeySecretName)
-	if err == keyring.ErrNotFound {
-		key, err := security.GenerateRandomAESKey()
-		if err != nil {
-			return nil, fmt.Errorf("failed to generate a new AES encryption key: %s", err)
-		}
-		err = security.SetSecretInCredentialsStore(credentialsStoreKeySecretName, security.EncodeAESKey(key))
-		if err != nil {
-			return nil, fmt.Errorf("failed to save AES encryption key in credentials store: %s", err)
-		}
-		return key, nil
-	}
-	if err != nil {
-		return nil, fmt.Errorf("failed to get AES encryption key: %s", err)
-	}
-	key, err := security.DecodeAESKey(stored)
-	if err != nil {
-		return nil, fmt.Errorf("failed to get AES encryption key: %s", err)
-	}
-	return key, nil
 }

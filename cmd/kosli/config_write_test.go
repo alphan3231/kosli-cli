@@ -51,7 +51,6 @@ func (suite *ConfigCommandTestSuite) TestConfigStoresNoTokenGivenWithSetWhenItCa
 }
 
 func (suite *ConfigCommandTestSuite) TestConfigRefusesATokenGivenTwice() {
-
 	_, output, _, _, err := executeCommandC("config --api-token one --set api-token=two")
 
 	require.Error(suite.T(), err)
@@ -68,7 +67,6 @@ func (suite *ConfigCommandTestSuite) TestConfigReplacesAStoredTokenGivenWithSet(
 }
 
 func (suite *ConfigCommandTestSuite) TestConfigRefusesAnEmptyTokenGivenWithSet() {
-
 	_, output, _, _, err := executeCommandC("config --set api-token=")
 
 	require.Error(suite.T(), err)
