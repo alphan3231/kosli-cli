@@ -38,7 +38,7 @@ Other Kosli flags can be configured using the --set flag which takes a comma-sep
 Keys correspond to the specific flag name, capitalized. For instance: --flow would be set using --set FLOW=value
 Any other value given with --set is stored as given, in plain text.
 
-The config file is made readable by your user only each time this command writes it.
+On Unix, the command sets the default config file mode to 0600 each time it writes the file.
 `
 
 const configExample = `

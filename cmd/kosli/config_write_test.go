@@ -76,6 +76,6 @@ func (suite *ConfigCommandTestSuite) TestConfigRefusesAnEmptyTokenGivenWithSet()
 func (suite *ConfigCommandTestSuite) TestConfigHelpSaysHowValuesAreStored() {
 	_, output, _, _, err := executeCommandC("config --help")
 	require.NoError(suite.T(), err)
-	require.Contains(suite.T(), output, "readable by your user only")
+	require.Contains(suite.T(), output, "On Unix, the command sets the default config file mode to 0600")
 	require.Contains(suite.T(), output, "stored as given")
 }
