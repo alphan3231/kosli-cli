@@ -4,13 +4,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
-	"path/filepath"
+	"strings"
 
-	"github.com/kosli-dev/cli/internal/security"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
-	keyring "github.com/zalando/go-keyring"
 )
 
 type configOptions struct {
@@ -34,10 +31,14 @@ with --config-file or KOSLI_CONFIG_FILE.
 You can configure global Kosli flags (the ones that apply to all/most commands) using their dedicated
 convenience flags (e.g. --org). 
 
-API tokens are stored in the suitable credentials manager on your machine. 
+The API token is stored encrypted in the config file, whether it is given with --api-token or with
+--set API-TOKEN=value. Its encryption key is kept in the credentials manager on your machine.
 
 Other Kosli flags can be configured using the --set flag which takes a comma-separated list of key=value pairs.
 Keys correspond to the specific flag name, capitalized. For instance: --flow would be set using --set FLOW=value
+Any other value given with --set is stored as given, in plain text.
+
+On Unix, the command sets the default config file mode to 0600 each time it writes the file.
 `
 
 const configExample = `
@@ -81,7 +82,27 @@ func newConfigCmd(out io.Writer) *cobra.Command {
 	return cmd
 }
 
+// checkSetAPIToken refuses a --set api-token that is empty, or that comes with
+// a typed --api-token.
+func (o *configOptions) checkSetAPIToken() error {
+	for key, value := range o.setKeys {
+		if !strings.EqualFold(key, "api-token") {
+			continue
+		}
+		if value == "" {
+			return errors.New("--set api-token was given an empty value: use --unset api-token to remove the token")
+		}
+		if global.ApiToken != "" && !flagCameFromConfig("api-token") {
+			return errors.New("the API token was given with both --api-token and --set api-token: use one of them")
+		}
+	}
+	return nil
+}
+
 func (o *configOptions) run() error {
+	if err := o.checkSetAPIToken(); err != nil {
+		return err
+	}
 	path := defaultConfigFilePathFunc()
 	// An empty path means no home directory could be resolved. Continuing would
 	// write the config into the current working directory, which is never where
@@ -89,38 +110,25 @@ func (o *configOptions) run() error {
 	if path == "" {
 		return errors.New("setting default config failed. Could not determine your home directory. Set HOME, or pass --config-file to the commands you run")
 	}
-	home := filepath.Dir(path)
-	configFileName := filepath.Base(path)
-	permissions := os.FileMode(0600)
-
-	if _, err := os.Stat(path); os.IsNotExist(err) {
-		file, err := os.Create(path)
-		if err != nil {
-			return fmt.Errorf("setting default config failed. Error creating file: %s", err)
-		}
-		defer func() {
-			if err := file.Close(); err != nil {
-				logger.Warn("failed to close config file %s: %v", path, err)
-			}
-		}()
-
-		if err := file.Chmod(permissions); err != nil {
-			return fmt.Errorf("setting default config failed. Error setting file permissions: %s", err)
-		}
-
-		logger.Debug("default config file created successfully with permissions: %s", permissions)
-	} else if err != nil {
-		return fmt.Errorf("setting default config failed. Error checking file status: %s", err)
+	if err := readPrivateConfig(path); err != nil {
+		return err
+	}
+	if err := applyGlobalConfig(); err != nil {
+		return err
+	}
+	if err := o.applyOverrides(); err != nil {
+		return err
 	}
 
-	viper.SetConfigName(configFileName)
-	viper.AddConfigPath(home)
-	viper.SetConfigType("yaml")
-
-	if err := viper.ReadInConfig(); err != nil {
-		return fmt.Errorf("setting default config failed. Error reading config file: %s", err)
+	if err := viper.WriteConfig(); err != nil {
+		return fmt.Errorf("setting default config failed. Error writing config file: %s", err)
 	}
 
+	logger.Info("default config file [%s] updated successfully.", path)
+	return nil
+}
+
+func applyGlobalConfig() error {
 	if global.Org != "" {
 		viper.Set("org", global.Org)
 	}
@@ -138,19 +146,25 @@ func (o *configOptions) run() error {
 	viper.Set("dry-run", global.DryRun)
 
 	if global.ApiToken != "" {
-		key, err := apiTokenEncryptionKey()
+		encrypted, err := encryptedAPIToken(global.ApiToken)
 		if err != nil {
 			return err
 		}
-
-		encryptedTokenBytes, err := security.AESEncrypt(global.ApiToken, key)
-		if err != nil {
-			return err
-		}
-		viper.Set("api-token", string(encryptedTokenBytes))
+		viper.Set("api-token", encrypted)
 	}
 
+	return nil
+}
+
+func (o *configOptions) applyOverrides() error {
 	for key, value := range o.setKeys {
+		if strings.EqualFold(key, "api-token") {
+			encrypted, err := encryptedAPIToken(value)
+			if err != nil {
+				return err
+			}
+			value = encrypted
+		}
 		viper.Set(key, value)
 	}
 
@@ -158,35 +172,5 @@ func (o *configOptions) run() error {
 		viper.Set(key, nil)
 	}
 
-	if err := viper.WriteConfig(); err != nil {
-		return fmt.Errorf("setting default config failed. Error writing config file: %s", err)
-	}
-
-	logger.Info("default config file [%s] updated successfully.", path)
 	return nil
-}
-
-// apiTokenEncryptionKey returns the key that encrypts the API token in the
-// config file, making and storing one when the credentials store has none.
-func apiTokenEncryptionKey() ([]byte, error) {
-	stored, err := security.GetSecretFromCredentialsStore(credentialsStoreKeySecretName)
-	if err == keyring.ErrNotFound {
-		key, err := security.GenerateRandomAESKey()
-		if err != nil {
-			return nil, fmt.Errorf("failed to generate a new AES encryption key: %s", err)
-		}
-		err = security.SetSecretInCredentialsStore(credentialsStoreKeySecretName, security.EncodeAESKey(key))
-		if err != nil {
-			return nil, fmt.Errorf("failed to save AES encryption key in credentials store: %s", err)
-		}
-		return key, nil
-	}
-	if err != nil {
-		return nil, fmt.Errorf("failed to get AES encryption key: %s", err)
-	}
-	key, err := security.DecodeAESKey(stored)
-	if err != nil {
-		return nil, fmt.Errorf("failed to get AES encryption key: %s", err)
-	}
-	return key, nil
 }
