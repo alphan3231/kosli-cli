@@ -293,7 +293,7 @@ In normal use, the fork reviews changes again after the upstream review. The com
 
 #### Upstream change summary
 
-This table covers every upstream commit synced after the measured baseline `9d816474` through `ac979e30`. Rows follow the first-parent history of upstream main. Findings from a batch review are marked as such. "Zero findings" means a review ran and returned zero. "No individual finding recorded" means the available evidence is for the batch or the refactor diff. [Upstream comparison](https://github.com/kosli-dev/cli/compare/9d816474...ac979e30)
+This table covers every upstream commit synced after the measured baseline `9d816474` through `77c26d8f`. Rows follow the first-parent history of upstream main. Findings from a batch review are marked as such. "Zero findings" means a review ran and returned zero. "No individual finding recorded" means the available evidence is for the batch or the refactor diff. [Upstream comparison](https://github.com/kosli-dev/cli/compare/9d816474...77c26d8f)
 
 | Upstream change | Fork sync | Issues found | Code Health findings |
 | --- | --- | --- | --- |
@@ -327,6 +327,7 @@ This table covers every upstream commit synced after the measured baseline `9d81
 | [#1522](https://github.com/kosli-dev/cli/pull/1522) Update `github.com/klauspost/compress` | [15 Dec sync](#upstream-sync-on-15-december-2026) | Merge-revision CI had cancelled jobs. | No Go source changes. |
 | [#1523](https://github.com/kosli-dev/cli/pull/1523) Update the Claude Code Action | [15 Dec sync](#upstream-sync-on-15-december-2026) | See the batch review below. | No Go source changes. |
 | [#1524](https://github.com/kosli-dev/cli/pull/1524) Remove external provenance links from two guides | [15 Dec sync](#upstream-sync-on-15-december-2026) | Documentation change. | No Go source changes. |
+| [#1525](https://github.com/kosli-dev/cli/pull/1525) Tighten default config permissions and encrypt API tokens supplied through `--set` | [16 Dec sync](#upstream-sync-on-16-december-2026) | CodeRabbit reported zero findings on the incoming change. Manual review corrected the help text about file permissions. | `configOptions.run` rose from 19 to 21 in cyclomatic complexity and from two to three nested blocks. The four changed Go files scored 10.0 after the fork split. |
 
 #### Browser-login sync on 11 December 2026
 
@@ -377,6 +378,16 @@ The affected CLI tests and the login, request, and security packages passed with
 CodeRabbit returned four findings on the incoming merge `1ef5660b`. The existing tests and code checks cleared two key format questions and one redirect question. The fourth finding assumed the Windows keyring reader replaced invalid UTF-16 with replacement characters. The pinned go-keyring version returns raw bytes for unpaired surrogate units, which cleared that finding. [go-keyring v0.2.9 Windows decoder](https://github.com/zalando/go-keyring/blob/v0.2.9/keyring_windows.go)
 
 Checking the decoder exposed a different compatibility bug. Valid UTF-16 text can come back from the Windows reader as 32 bytes of UTF-8. The CLI then treats that text as a raw encryption key and returns different bytes from the original. A focused test with synthetic key material failed on both upstream `ac979e30` and the fork. It simulated the value returned by the Windows reader. The fork tracks the compatibility fix separately. [Fork issue #90](https://github.com/dhansak79/kosli-cli/issues/90)
+
+The full Gremlins scan ran 15 shards. Fourteen passed, including Docker and all eight CLI shards. The remaining package runner shut down both on the original attempt and on its retry, so this scan did not produce a complete repository report. [Mutation run](https://github.com/dhansak79/kosli-cli/actions/runs/49557326360) · [Retry job](https://github.com/dhansak79/kosli-cli/actions/runs/49557326360/job/152618446427)
+
+#### Upstream sync on 16 December 2026
+
+Upstream #1525 merged `666fbd1c` onto `ac979e30` at `77c26d8f`. The fork merged the change into `4125921c`. Git conflicted in the config tests because the fork had already split the encryption tests. The merge kept the existing suite setup and put the seven incoming tests in `config_write_test.go`. [Upstream PR #1525](https://github.com/kosli-dev/cli/pull/1525)
+
+CodeScene scored the initial config writer 9.53 and flagged the increase in decision points and nested blocks. The fork separated config file access and token storage from command orchestration. The refactor kept the write order, validation and errors. All four changed Go files scored 10.0 and the branch gate passed. The config and working-directory suites passed with the race detector on the initial fork merge and after the refactor.
+
+CodeRabbit returned zero findings on the incoming merge `89e13a6e`. Manual review found that the help text described owner-only permissions without a platform qualification. The fork named Unix and mode 0600 in the help. The permission test already skips Windows, where Go's file modes do not set access rules.
 
 #### Rewind and replay after the observation period
 
