@@ -30,6 +30,7 @@ type mockSnapshotArtifact struct {
 
 func (mock *kosliMock) registerSnapshots(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/v2/environments/{org}/{name}/report/{type}", mock.reportSnapshot)
+	mux.HandleFunc("PUT /api/v2/environments/{org}/{name}/report", mock.reportGenericSnapshot)
 	mux.HandleFunc("GET /api/v2/snapshots/{org}/{name}", mock.listSnapshots)
 	mux.HandleFunc("GET /api/v2/snapshots/{org}/{name}/{selector}", mock.getSnapshot)
 }
@@ -48,6 +49,10 @@ func (mock *kosliMock) reportSnapshot(w http.ResponseWriter, r *http.Request) {
 		mockError(w, http.StatusUnprocessableEntity, err.Error())
 		return
 	}
+	mockJSON(w, http.StatusOK, recordMockSnapshot(env, artifacts))
+}
+
+func recordMockSnapshot(env *mockEnvironment, artifacts []mockSnapshotArtifact) mockSnapshot {
 	index := len(env.snapshots) + 1
 	timestamp := int64(mockTimestamp + index)
 	if index > 1 {
@@ -55,7 +60,7 @@ func (mock *kosliMock) reportSnapshot(w http.ResponseWriter, r *http.Request) {
 		previous.To, previous.Duration = timestamp, timestamp-previous.From
 	}
 	env.snapshots = append(env.snapshots, mockSnapshot{Index: index, From: timestamp, Type: env.Type, Artifacts: artifacts})
-	mockJSON(w, http.StatusOK, env.snapshots[index-1])
+	return env.snapshots[index-1]
 }
 
 func readMockSnapshotArtifacts(r *http.Request) ([]mockSnapshotArtifact, error) {
