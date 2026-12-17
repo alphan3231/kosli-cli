@@ -70,14 +70,14 @@ func TestPathsWorkloads(t *testing.T) {
 		}]`, actual)
 	})
 
-	t.Run("two names for one path are two workloads with their own ids", func(t *testing.T) {
+	t.Run("two names with the same fingerprint have separate workload ids", func(t *testing.T) {
 		spec := &PathsSpec{Version: 1, Artifacts: map[string]ArtifactPathSpec{
 			"ledger-config":         {Path: "/etc/acme/ledger"},
 			"ledger-config-no-logs": {Path: "/etc/acme/ledger", Exclude: []string{"*.log"}},
 		}}
 		data := []*ServerData{
 			{Digests: map[string]string{"ledger-config": ledgerConfigSha}, CreationTimestamp: ledgerModified},
-			{Digests: map[string]string{"ledger-config-no-logs": ledgerBinarySha}, CreationTimestamp: ledgerModified},
+			{Digests: map[string]string{"ledger-config-no-logs": ledgerConfigSha}, CreationTimestamp: ledgerModified},
 		}
 
 		workloads := PathsWorkloads(spec, data, "ledger-01", "/srv/acme")
