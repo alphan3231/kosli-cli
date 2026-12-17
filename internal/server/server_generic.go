@@ -13,22 +13,33 @@ import (
 func PathsWorkloads(spec *PathsSpec, data []*ServerData, hostname, cwd string) []envreport.Workload {
 	workloads := []envreport.Workload{}
 	for _, fingerprinted := range data {
+		observation := pathObservation{
+			hostname: hostname,
+			cwd:      cwd,
+			modified: fingerprinted.CreationTimestamp,
+		}
 		for name, sha := range fingerprinted.Digests {
-			workloads = append(workloads, pathWorkload(name, sha, spec.Artifacts[name], fingerprinted.CreationTimestamp, hostname, cwd))
+			workloads = append(workloads, observation.workload(name, sha, spec.Artifacts[name]))
 		}
 	}
 	return workloads
 }
 
-// pathWorkload is one named path on its host, running its fingerprint. Its id is
-// the name, not the path: a spec can name one path twice with different excludes.
-func pathWorkload(name, sha string, pathSpec ArtifactPathSpec, modified int64, hostname, cwd string) envreport.Workload {
+type pathObservation struct {
+	hostname string
+	cwd      string
+	modified int64
+}
+
+// A spec can name one path twice with different excludes, so the workload ID
+// uses the name.
+func (o pathObservation) workload(name, sha string, pathSpec ArtifactPathSpec) envreport.Workload {
 	path := pathSpec.Path
 	if !filepath.IsAbs(path) {
-		path = filepath.Join(cwd, path)
+		path = filepath.Join(o.cwd, path)
 	}
 	return envreport.Workload{
-		ID:   hostname + ":" + name,
+		ID:   o.hostname + ":" + name,
 		Name: name,
 		Kind: "path",
 		Metadata: map[string]any{
@@ -39,6 +50,6 @@ func pathWorkload(name, sha string, pathSpec ArtifactPathSpec, modified int64, h
 			Name:     name,
 			Artifact: envreport.Artifact{Name: name, Fingerprint: &sha},
 		}},
-		Instances: []envreport.Instance{{StartedAt: envreport.UTCTime(time.Unix(modified, 0))}},
+		Instances: []envreport.Instance{{StartedAt: envreport.UTCTime(time.Unix(o.modified, 0))}},
 	}
 }

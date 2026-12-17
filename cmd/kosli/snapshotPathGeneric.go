@@ -103,16 +103,8 @@ func watchPathGeneric(reporter *snapshotReporter, ps *server.PathsSpec, path, en
 				return err
 			}
 
-			// github.com/rjeczalik/notify does not automatically watch new subdirs
-			if event.Event() == notify.Create {
-				info, err := os.Stat(event.Path())
-				if err == nil && info.IsDir() {
-					logger.Debug("new directory detected: %s. Adding to watcher.", event.Path())
-					err = notify.Watch(event.Path()+"/...", events, notify.All)
-					if err != nil {
-						return err
-					}
-				}
+			if err := watchCreatedDirectory(event, events); err != nil {
+				return err
 			}
 		case <-stop:
 			logger.Info("\nstopping file watcher for [%s] ...", path)
