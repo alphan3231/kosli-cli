@@ -45,6 +45,7 @@ type snapshotPathOptions struct {
 	artifactName string
 	exclude      []string
 	watch        bool
+	generic      bool
 }
 
 func newSnapshotPathCmd(out io.Writer) *cobra.Command {
@@ -73,6 +74,7 @@ func newSnapshotPathCmd(out io.Writer) *cobra.Command {
 	cmd.Flags().StringSliceVarP(&o.exclude, "exclude", "x", []string{}, snapshotPathExcludeFlag)
 	cmd.Flags().BoolVar(&o.watch, "watch", false, pathsWatchFlag)
 	addDryRunFlag(cmd)
+	addGenericFlag(cmd, &o.generic)
 
 	if err := RequireFlags(cmd, []string{"path", "name"}); err != nil {
 		logger.Error("failed to configure required flags: %v", err)
@@ -82,6 +84,9 @@ func newSnapshotPathCmd(out io.Writer) *cobra.Command {
 }
 
 func (o *snapshotPathOptions) run(args []string) error {
+	if o.generic {
+		return o.runGeneric(args)
+	}
 	envName := args[0]
 
 	// load path spec from flags
@@ -145,23 +150,28 @@ func watchPath(reporter *snapshotReporter, ps *server.PathsSpec, path, envName s
 				return err
 			}
 
-			// If a new directory is created, start watching it
-			// github.com/rjeczalik/notify does not automatically watch new subdirs
-			if event.Event() == notify.Create {
-				info, err := os.Stat(event.Path())
-				if err == nil && info.IsDir() {
-					logger.Debug("new directory detected: %s. Adding to watcher.", event.Path())
-					err = notify.Watch(event.Path()+"/...", events, notify.All)
-					if err != nil {
-						return err
-					}
-				}
+			if err := watchCreatedDirectory(event, events); err != nil {
+				return err
 			}
 		case <-stop:
 			logger.Info("\nstopping file watcher for [%s] ...", path)
 			return nil
 		}
 	}
+}
+
+// notify does not automatically subscribe to events in new subdirectories.
+func watchCreatedDirectory(event notify.EventInfo, events chan notify.EventInfo) error {
+	if event.Event() != notify.Create {
+		return nil
+	}
+	path := event.Path()
+	info, err := os.Stat(path)
+	if err != nil || !info.IsDir() {
+		return nil
+	}
+	logger.Debug("new directory detected: %s. Adding to watcher.", path)
+	return notify.Watch(path+"/...", events, notify.All)
 }
 
 // Watches a directory recursively and detects new subdirectories

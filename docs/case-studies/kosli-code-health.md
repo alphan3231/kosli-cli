@@ -212,6 +212,12 @@ On 10 December 2026, Kosli released the fix in `v2.63.1` and published advisory 
 
 Finding the vulnerability was one of the most valuable results for me. The refactor started as maintainability work. Splitting the code led us to inspect which files the policy loader could read, and that review led to an upstream security fix before the fork reached its Code Health target. [Evaluation refactor #13](https://github.com/dhansak79/kosli-cli/pull/13) · [Upstream fix #1484](https://github.com/kosli-dev/cli/pull/1484)
 
+### A browser-login security fix
+
+While tracking the browser-login changes, I reported a potential cross-origin redirect in the CLI token exchange through coordinated disclosure. Kosli restricted login requests to the selected origin in #1514. The fork incorporated the fix in its 15 December upstream sync. [Upstream fix #1514](https://github.com/kosli-dev/cli/pull/1514) · [Fork sync #89](https://github.com/dhansak79/kosli-cli/pull/89)
+
+Kosli published advisory `GHSA-fhhp-v957-j988` on 15 December 2026. The advisory rates the issue as medium severity and lists `v2.65.1` as the patched release. It credits me as the reporter and Marko Bevc for the fix. GitHub lists the GHSA as the sole identifier and currently lists no CWE. [Published advisory](https://github.com/kosli-dev/cli/security/advisories/GHSA-fhhp-v957-j988) · [Patched release](https://github.com/kosli-dev/cli/releases/tag/v2.65.1)
+
 ### Bugs, test gaps, and follow-up issues
 
 | Finding | What happened |
@@ -235,10 +241,12 @@ The fork links track triage and local fixes. The upstream column records public 
 | Startup token warnings ignore configured quiet mode | Fixed via upstream | Raised in [#1470](https://github.com/kosli-dev/cli/issues/1470), fixed in [#1472](https://github.com/kosli-dev/cli/pull/1472) |
 | Registry help disagrees with credential validation | Fixed via upstream | Raised in [#1482](https://github.com/kosli-dev/cli/issues/1482), fixed in [#1485](https://github.com/kosli-dev/cli/pull/1485) |
 | Policy directory symlink handling (CWE-59) | Fixed via [fork sync #44](https://github.com/dhansak79/kosli-cli/pull/44) | [Published advisory](https://github.com/kosli-dev/cli/security/advisories/GHSA-wrv6-v9jq-x9jp), fixed in [#1484](https://github.com/kosli-dev/cli/pull/1484) and released in [v2.63.1](https://github.com/kosli-dev/cli/releases/tag/v2.63.1) |
+| Browser-login token exchange confines redirects to the selected origin | Fixed via [fork sync #89](https://github.com/dhansak79/kosli-cli/pull/89) | [Published advisory](https://github.com/kosli-dev/cli/security/advisories/GHSA-fhhp-v957-j988), fixed in [#1514](https://github.com/kosli-dev/cli/pull/1514) and released in [v2.65.1](https://github.com/kosli-dev/cli/releases/tag/v2.65.1) |
 | Refused renewal leaves an ended login cached | Fixed via [fork sync #77](https://github.com/dhansak79/kosli-cli/pull/77) | Raised in [#1499](https://github.com/kosli-dev/cli/issues/1499), fixed in [#1500](https://github.com/kosli-dev/cli/pull/1500) |
 | Login caches a transient OAuth metadata read failure | Verified on the fork | Raised in [#1505](https://github.com/kosli-dev/cli/issues/1505), open |
 | Browser login can open a listener after cancellation | Verified on the fork | Raised in [#1506](https://github.com/kosli-dev/cli/issues/1506), open |
 | [#90](https://github.com/dhansak79/kosli-cli/issues/90) Preserve legacy Windows config keys returned as 32-byte text | Confirmed on upstream and the fork | — |
+| [#92](https://github.com/dhansak79/kosli-cli/issues/92) Keep generic snapshot reports ordered across path watchers | Verified on upstream and the fork | — |
 | [#4](https://github.com/dhansak79/kosli-cli/issues/4) Report negative array indexes in golden JSON paths | Ready for fix · Low | — |
 | [#5](https://github.com/dhansak79/kosli-cli/issues/5) Define whole-line matching for golden regex files | Needs validation · Low | — |
 | [#6](https://github.com/dhansak79/kosli-cli/issues/6) Reject conflicting golden expectations before running a test command | Ready for fix · Medium | — |
@@ -293,7 +301,7 @@ In normal use, the fork reviews changes again after the upstream review. The com
 
 #### Upstream change summary
 
-This table covers every upstream commit synced after the measured baseline `9d816474` through `77c26d8f`. Rows follow the first-parent history of upstream main. Findings from a batch review are marked as such. "Zero findings" means a review ran and returned zero. "No individual finding recorded" means the available evidence is for the batch or the refactor diff. [Upstream comparison](https://github.com/kosli-dev/cli/compare/9d816474...77c26d8f)
+This table covers every upstream commit synced after the measured baseline `9d816474` through `331be81f`. Rows follow the first-parent history of upstream main. Findings from a batch review are marked as such. "Zero findings" means a review ran and returned zero. "No individual finding recorded" means the available evidence is for the batch or the refactor diff. [Upstream comparison](https://github.com/kosli-dev/cli/compare/9d816474...331be81f)
 
 | Upstream change | Fork sync | Issues found | Code Health findings |
 | --- | --- | --- | --- |
@@ -318,7 +326,7 @@ This table covers every upstream commit synced after the measured baseline `9d81
 | [#1510](https://github.com/kosli-dev/cli/pull/1510) Add login duration with an eight-hour default | [15 Dec sync](#upstream-sync-on-15-december-2026) | Offline CLI and login tests exercise the default, explicit durations, and rejected values. | The original change added a Complex Method and Complex Conditional in `login.go`. Both cleared on the fork. |
 | [#1512](https://github.com/kosli-dev/cli/pull/1512) Move login, logout, and whoami under `auth` | [15 Dec sync](#upstream-sync-on-15-december-2026) | Offline CLI tests check all three commands under `auth` and their removal from the root. | Upstream `newRootCmd` shrank from 85 to 83 lines. |
 | [#1513](https://github.com/kosli-dev/cli/pull/1513) Test that a refresh server error keeps the stored login | [15 Dec sync](#upstream-sync-on-15-december-2026) | Added upstream regression coverage for keeping the login on a server error. | No file-level degradation in the batch. |
-| [#1514](https://github.com/kosli-dev/cli/pull/1514) Keep login redirects on the same origin | [15 Dec sync](#upstream-sync-on-15-december-2026) | Offline login and request tests cover the upstream redirect policy. | Retry handling crossed the Complex Method threshold upstream and in the first fork merge. The fork split conflict retry handling and cleared the finding. |
+| [#1514](https://github.com/kosli-dev/cli/pull/1514) Keep login redirects on the same origin | [15 Dec sync](#upstream-sync-on-15-december-2026) | Offline login and request tests cover the policy. Kosli published [GHSA-fhhp-v957-j988](https://github.com/kosli-dev/cli/security/advisories/GHSA-fhhp-v957-j988) after the fix. | Retry handling crossed the Complex Method threshold upstream and in the first fork merge. The fork split conflict retry handling and cleared the finding. |
 | [#1515](https://github.com/kosli-dev/cli/pull/1515) Update two GitHub Actions dependencies | [15 Dec sync](#upstream-sync-on-15-december-2026) | See the batch review below. | No Go source changes. |
 | [#1517](https://github.com/kosli-dev/cli/pull/1517) Store the API token encryption key as text | [15 Dec sync](#upstream-sync-on-15-december-2026) | Follow-up to the CodeRabbit review confirmed a legacy Windows key decoding bug. [Fork #90](https://github.com/dhansak79/kosli-cli/issues/90). Merge-revision CI had cancelled jobs. | Complexity in `configOptions.run` fell from 23 to 19. Upstream `bindFlags` rose from 15 to 16. The fork integrated decoding in its existing decryption helper. |
 | [#1516](https://github.com/kosli-dev/cli/pull/1516) Update the Go dependency group | [15 Dec sync](#upstream-sync-on-15-december-2026) | See the batch review below. | No Go source changes. |
@@ -328,6 +336,7 @@ This table covers every upstream commit synced after the measured baseline `9d81
 | [#1523](https://github.com/kosli-dev/cli/pull/1523) Update the Claude Code Action | [15 Dec sync](#upstream-sync-on-15-december-2026) | See the batch review below. | No Go source changes. |
 | [#1524](https://github.com/kosli-dev/cli/pull/1524) Remove external provenance links from two guides | [15 Dec sync](#upstream-sync-on-15-december-2026) | Documentation change. | No Go source changes. |
 | [#1525](https://github.com/kosli-dev/cli/pull/1525) Tighten default config permissions and encrypt API tokens supplied through `--set` | [16 Dec sync](#upstream-sync-on-16-december-2026) | CodeRabbit reported zero findings on the incoming change. Manual review corrected the help text about file permissions. | `configOptions.run` rose from 19 to 21 in cyclomatic complexity and from two to three nested blocks. The four changed Go files scored 10.0 after the fork split. |
+| [#1526](https://github.com/kosli-dev/cli/pull/1526) Add hidden generic reports for path snapshots | [17 Dec sync](#upstream-sync-on-17-december-2026) | CodeRabbit flagged report ordering. A loopback test confirmed that concurrent watchers can submit an older report last. [Fork #92](https://github.com/dhansak79/kosli-cli/issues/92). | CodeScene flagged three complexity findings in the generic watcher and a six-argument workload builder. The fork cleared all four. |
 
 #### Browser-login sync on 11 December 2026
 
@@ -388,6 +397,16 @@ Upstream #1525 merged `666fbd1c` onto `ac979e30` at `77c26d8f`. The fork merged 
 CodeScene scored the initial config writer 9.53 and flagged the increase in decision points and nested blocks. The fork separated config file access and token storage from command orchestration. The refactor kept the write order, validation and errors. All four changed Go files scored 10.0 and the branch gate passed. The config and working-directory suites passed with the race detector on the initial fork merge and after the refactor.
 
 CodeRabbit returned zero findings on the incoming merge `89e13a6e`. Manual review found that the help text described owner-only permissions without a platform qualification. The fork named Unix and mode 0600 in the help. The permission test already skips Windows, where Go's file modes do not set access rules.
+
+#### Upstream sync on 17 December 2026
+
+Upstream #1526 merged `a8104e9e` onto `77c26d8f` at `331be81f`. The fork merged it into `dea3df47` without conflicts. The change adds a hidden `--generic` flag to both path snapshot commands. [Upstream PR #1526](https://github.com/kosli-dev/cli/pull/1526)
+
+CodeScene flagged a Complex Method, Bumpy Road Ahead and Deep, Nested Complexity in the generic watcher, plus Excess Number of Function Arguments in the workload builder. The fork shared new-directory registration between the typed and generic watchers and grouped the attributes of each path observation. All three refactored files scored 10.0 and the branch gate passed.
+
+The incoming watcher and workload tests passed with the race detector. The CLI snapshot suites initially failed against the fork's mock because it lacked the generic report route. Extending the fixture let the upstream tests verify both the reported artifact and snapshot deduplication after a typed report. The snapshot CLI suites and server package then passed with the race detector.
+
+CodeRabbit raised two questions on the incoming merge. The workload IDs use artifact names, and the fork extended an existing test to show that two names remain distinct when their fingerprints match. A separate loopback probe confirmed that overlapping watchers can send an older report after a newer one on both upstream and the fork. The probe verified the CLI's send order. The fork tracks the ordering fix separately. [Fork issue #92](https://github.com/dhansak79/kosli-cli/issues/92)
 
 #### Rewind and replay after the observation period
 
